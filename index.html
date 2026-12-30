@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ckb" dir="rtl">
 <head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563EB">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="کۆشک">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>کۆشک | Koshk</title>
@@ -133,6 +139,8 @@ nav button.on{color:var(--p);font-weight:bold}
   <button id="aLogin" class="call" style="display:none">چوونەژوورەوە بە Google</button></div>
   <div id="aPanel" style="display:none">
     <div class="card"><h3>چاوەڕوانی پەسەندکردن</h3><div id="aPending"></div></div>
+    <div class="card"><h3>ڕاپۆرتەکان</h3><div id="aReports"></div></div>
+    <div class="card"><h3>مووڵکە پەسەندکراوەکان (پشتڕاستکردن)</h3><div id="aApproved"></div></div>
     <div class="card"><h3>بلۆککراوەکان</h3><div id="aBlocked"></div></div>
     <div class="card"><h3>نامەکان</h3><div id="aInbox"></div></div>
   </div>
@@ -150,7 +158,7 @@ import {getAuth,signInAnonymously,getRedirectResult,onAuthStateChanged,signInWit
 import {getFirestore,collection,addDoc,deleteDoc,updateDoc,setDoc,doc,onSnapshot,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({apiKey:"AIzaSyBqcqe23caFbtFHPPImNgGr9S2iyh0P_PI",authDomain:"koshk-32c3c.firebaseapp.com",projectId:"koshk-32c3c",storageBucket:"koshk-32c3c.firebasestorage.app",messagingSenderId:"328563596725",appId:"1:328563596725:web:767e48f3408b3bd4cf0dfc"});
-const auth=getAuth(app),db=getFirestore(app),col=collection(db,'listings'),msgCol=collection(db,'messages');
+const auth=getAuth(app),db=getFirestore(app),col=collection(db,'listings'),msgCol=collection(db,'messages'),reportCol=collection(db,'reports');
 const $=id=>document.getElementById(id);
 const el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e};
 const num=p=>parseFloat(String(p).replace(/[^0-9.]/g,''));
@@ -218,6 +226,7 @@ function card(i,mineView){
   const c=el('div','','card');
   const g=gallery(i);if(g){c.append(g);if(g.children.length>1)c.append(el('div',g.children.length+' وێنە  ← سڕینەوە بکە','muted'))}
   const ttl=el('h3',i.title);ttl.style.cursor='pointer';ttl.onclick=()=>openDetail(i);
+  if(i.verified){const vb=el('span','✔ پشتڕاستکراو','tag');vb.style.background='#DCFCE7';vb.style.color='#166534';c.append(vb)}
   c.append(ttl,el('div',(i.type||'')+' - '+(i.city||''),'muted'),el('div',i.price,'price'));
   const det=[i.rooms?i.rooms+' ژوور':'',i.area?i.area+' m²':''].filter(Boolean).join(' · ');
   if(det)c.append(el('div',det,'muted'));
@@ -232,6 +241,10 @@ function card(i,mineView){
       if(navigator.share){navigator.share({title:i.title||'کۆشک',text:txt,url}).catch(()=>{})}
       else{navigator.clipboard&&navigator.clipboard.writeText(txt);sh.textContent='✓ کۆپی کرا'}};
     row.append(sh);
+    if(!mineView){const rp=el('button','ڕاپۆرت','ghost');rp.className='call';rp.style.background='#DC2626';
+      rp.onclick=async()=>{const reason=prompt('هۆکاری ڕاپۆرت بنووسە:');if(!reason||!reason.trim())return;
+        try{await addDoc(reportCol,{listingId:i.id,listingTitle:(i.title||'').slice(0,200),reason:reason.trim().slice(0,500),created:serverTimestamp()});alert('سوپاس، ڕاپۆرتەکەت گەیشت')}catch(e){alert('نەنێردرا: '+(e.code||e.message))}};
+      row.append(rp)}
     c.append(row);
   }
   if(mineView){
@@ -330,6 +343,23 @@ if(location.hash==='#admin'){
     if(!aLoaded){aLoaded=true;aLoad()}
   }
   function aLoad(){
+    onSnapshot(reportCol,s=>{
+      const r=$('aReports');r.textContent='';
+      if(s.empty)r.append(el('p','هیچ ڕاپۆرتێک نییە','muted'));
+      s.docs.forEach(d=>{const x=d.data();const c=el('div','','card');
+        c.append(el('div',x.listingTitle||'','tag'),el('p',x.reason||''));
+        const dl=el('button','سڕینەوەی ڕاپۆرت','ghost');dl.onclick=()=>deleteDoc(doc(db,'reports',d.id)).catch(e=>alert(e.code));
+        c.append(dl);r.append(c)});
+    });
+    onSnapshot(query(col,where('status','==','approved')),s=>{
+      const a=$('aApproved');a.textContent='';
+      if(s.empty)a.append(el('p','هیچ نییە','muted'));
+      s.docs.forEach(d=>{const i=d.data();const c=el('div','','card');
+        c.append(el('h3',i.title||''),el('div',(i.city||'')+(i.verified?' · ✔ پشتڕاستکراو':''),'muted'));
+        const v=el('button',i.verified?'لابردنی پشتڕاست':'پشتڕاستکردن');v.className=i.verified?'bad':'call';
+        v.onclick=()=>updateDoc(doc(db,'listings',d.id),{verified:!i.verified}).catch(e=>alert(e.code));
+        c.append(v);a.append(c)});
+    });
     onSnapshot(query(col,where('status','==','pending')),s=>{
       const p=$('aPending');p.textContent='';
       if(s.empty)p.append(el('p','هیچ نییە','muted'));
