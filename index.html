@@ -20,7 +20,8 @@ button.ghost{background:#fff;color:var(--p);border:1px solid var(--p)}
 button.bad{background:#fff;color:var(--bad);border:1px solid var(--bad)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .gal{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory}
-.gal img{flex:0 0 100%;scroll-snap-align:start;max-height:230px;object-fit:cover;border-radius:12px}
+.gal img{flex:0 0 78%;scroll-snap-align:start;max-height:230px;object-fit:cover;border-radius:12px}
+.card .gal img{flex:0 0 78%}
 .price{color:var(--p);font-weight:bold;font-size:19px}
 .muted{color:var(--muted);font-size:14px}
 .row{display:flex;gap:8px}.row>*{flex:1}
@@ -207,7 +208,7 @@ function gallery(i){
 function card(i,mineView){
   const t=T[L]||T.ckb;
   const c=el('div','','card');
-  const g=gallery(i);if(g)c.append(g);
+  const g=gallery(i);if(g){c.append(g);if(g.children.length>1)c.append(el('div',g.children.length+' وێنە  ← سڕینەوە بکە','muted'))}
   const ttl=el('h3',i.title);ttl.style.cursor='pointer';ttl.onclick=()=>openDetail(i);
   c.append(ttl,el('div',(i.type||'')+' - '+(i.city||''),'muted'),el('div',i.price,'price'));
   const det=[i.rooms?i.rooms+' ژوور':'',i.area?i.area+' m²':''].filter(Boolean).join(' · ');
