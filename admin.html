@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>بەڕێوەبەر | Admin</title>
+<style>
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f3f5f7;color:#1d2327;padding:14px}
+h2{margin:6px 0}
+.card{background:#fff;border:1px solid #dde2e6;border-radius:14px;padding:14px;margin-bottom:12px}
+button{font:inherit;font-size:17px;width:100%;padding:14px;border:0;border-radius:10px;background:#0b6e4f;color:#fff;margin:6px 0}
+button.bad{background:#fff;color:#b3261e;border:1px solid #b3261e}
+img{max-width:100%;border-radius:10px;max-height:220px;object-fit:cover}
+.gal{display:flex;gap:6px;overflow-x:auto}.gal img{flex:0 0 100%}
+.muted{color:#6b7780;font-size:14px}.price{color:#0b6e4f;font-weight:bold;font-size:18px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#f3f5f7;color:#6b7780}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>بەڕێوەبەر | الإدارة</h2>
+  <p class="muted" id="status">چاوەڕێ بکە | انتظر...</p>
+  <button id="login" style="display:none">چوونەژوورەوە | دخول</button>
+</div>
+<div id="panel" style="display:none">
+  <div class="card"><h3>چاوەڕوانی پەسەندکردن | بانتظار الموافقة</h3><div id="pending"></div></div>
+  <div class="card"><h3>بلۆککراوەکان | المحظورون</h3><div id="blocked"></div></div>
+</div>
+<div id="panel2" style="display:none">
+  <div class="card"><h3>نامەکان | الرسائل</h3><div id="inbox"></div></div>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithPopup,signInWithRedirect,getRedirectResult,GoogleAuthProvider,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,deleteDoc,updateDoc,setDoc,doc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const ADMIN_EMAIL="yh5126597@gmail.com";
+const app=initializeApp({apiKey:"AIzaSyBqcqe23caFbtFHPPImNgGr9S2iyh0P_PI",authDomain:"koshk-32c3c.firebaseapp.com",projectId:"koshk-32c3c",storageBucket:"koshk-32c3c.firebasestorage.app",messagingSenderId:"328563596725",appId:"1:328563596725:web:767e48f3408b3bd4cf0dfc"});
+const auth=getAuth(app),db=getFirestore(app),col=collection(db,'listings'),msgCol=collection(db,'messages');
+const $=id=>document.getElementById(id);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e};
+const provider=new GoogleAuthProvider();
+provider.setCustomParameters({login_hint:ADMIN_EMAIL,prompt:'select_account'});
+
+$('login').onclick=async()=>{
+  $('status').textContent='چاوەڕێ بکە | انتظر...';
+  try{
+    const r=await signInWithPopup(auth,provider);
+    show(r.user);
+  }catch(e){
+    $('status').textContent='هەڵە | '+(e.code||e.message)+' — '+(e.code==='auth/popup-blocked'?'پەنجەرە داخراوە':'');
+  }
+};
+
+function show(user){
+  if(!user||!user.email){$('status').textContent='هێشتا نەچوویتە ژوورەوە | لم تسجل الدخول بعد';$('login').style.display='block';return}
+  if((user.email||'').toLowerCase()!==ADMIN_EMAIL){
+    $('status').textContent='ئەم هەژمارە ڕێگەپێدراو نییە: '+user.email+' | ئیمەیڵەکەت: Yh5126597@gmail.com';
+    $('login').style.display='block';$('login').textContent='هەژماری تر | حساب آخر';
+    return;
+  }
+  $('status').textContent='بەخێربێیت: '+user.email+' ✅';
+  $('login').style.display='none';
+  $('panel').style.display='block';
+  load();
+}
+
+let loaded=false;
+function load(){
+  if(loaded)return;loaded=true;document.getElementById('panel2').style.display='block';
+  onSnapshot(query(col,where('status','==','pending')),s=>{
+    const p=$('pending');p.textContent='';
+    if(s.empty)p.append(el('p','هیچ نییە | لا يوجد','muted'));
+    s.docs.forEach(d=>{
+      const i=d.data();const c=el('div','','card');
+      const g=el('div','','gal');
+      (i.photos||[]).forEach(src=>{if(String(src).startsWith('data:image/')){const im=el('img');im.src=src;g.append(im)}});
+      if(g.firstChild)c.append(g);
+      c.append(el('h3',i.title),el('div',(i.type||'')+' - '+(i.city||''),'muted'),el('div',i.price,'price'),el('div',[i.rooms?i.rooms+' ژوور':'',i.area?i.area+' m²':''].filter(Boolean).join(' · '),'muted'),el('p',i.desc||''),el('div','تەلەفۆن: '+(i.phone||''),'muted'));
+      const blk=el('button','بلۆککردنی خاوەن | حظر المعلن','bad');blk.onclick=async()=>{if(!i.uid){alert('uid نییە');return}if(!confirm('ئەم کەسە بلۆک بکرێت؟'))return;try{await setDoc(doc(db,'blocked',i.uid),{at:Date.now(),title:i.title||''});await deleteDoc(doc(db,'listings',d.id))}catch(e){alert(e.code)}};
+      const ok=el('button','پەسەندکردن | موافقة');ok.onclick=()=>updateDoc(doc(db,'listings',d.id),{status:'approved'}).catch(e=>alert(e.code));
+      const no=el('button','ڕەتکردنەوە | رفض','bad');no.onclick=()=>deleteDoc(doc(db,'listings',d.id)).catch(e=>alert(e.code));
+      c.append(ok,no,blk);p.append(c);
+    });
+  });
+  onSnapshot(collection(db,'blocked'),s=>{
+    const b=$('blocked');b.textContent='';
+    if(s.empty)b.append(el('p','هیچ نییە | لا يوجد','muted'));
+    s.docs.forEach(d=>{const c=el('div','','card');c.append(el('div',d.data().title||'','tag'),el('div',d.id,'muted'));
+      const u=el('button','لابردنی بلۆک | رفع الحظر','ghost');u.onclick=()=>deleteDoc(doc(db,'blocked',d.id)).catch(e=>alert(e.code));c.append(u);b.append(c)});
+  });
+  onSnapshot(msgCol,s=>{
+    const b=$('inbox');b.textContent='';
+    if(s.empty)b.append(el('p','هیچ نامەیەک نییە | لا توجد رسائل','muted'));
+    s.docs.forEach(d=>{
+      const m=d.data();const c=el('div','','card');
+      c.append(el('div',m.listingTitle||'','tag'),el('p',m.text||''));
+      const x=el('button','سڕینەوە | حذف','bad');x.onclick=()=>deleteDoc(doc(db,'messages',d.id));
+      c.append(x);b.append(c);
+    });
+  });
+}
+
+getRedirectResult(auth).catch(e=>{$('status').textContent='هەڵە | '+(e.code||e.message)});
+onAuthStateChanged(auth,u=>show(u));
+</script>
+</body>
+</html>
