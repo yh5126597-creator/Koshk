@@ -155,7 +155,7 @@ nav button.on{color:var(--p);font-weight:bold}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInAnonymously,getRedirectResult,onAuthStateChanged,signInWithPopup,GoogleAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,deleteDoc,updateDoc,setDoc,doc,onSnapshot,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,deleteDoc,updateDoc,setDoc,doc,onSnapshot,query,where,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({apiKey:"AIzaSyBqcqe23caFbtFHPPImNgGr9S2iyh0P_PI",authDomain:"koshk-32c3c.firebaseapp.com",projectId:"koshk-32c3c",storageBucket:"koshk-32c3c.firebasestorage.app",messagingSenderId:"328563596725",appId:"1:328563596725:web:767e48f3408b3bd4cf0dfc"});
 const auth=getAuth(app),db=getFirestore(app),col=collection(db,'listings'),msgCol=collection(db,'messages'),reportCol=collection(db,'reports');
@@ -204,6 +204,7 @@ $('closeModal').onclick=()=>$('modal').classList.remove('on');
 $('vClose').onclick=()=>$('viewer').classList.remove('on');
 $('viewer').onclick=(e)=>{if(e.target.id==='viewer')$('viewer').classList.remove('on')};
 function openDetail(i){
+  if(i.id&&!(auth.currentUser&&i.uid===auth.currentUser.uid))updateDoc(doc(db,'listings',i.id),{views:increment(1)}).catch(()=>{});
   const t=T[L]||T.ckb;const box=$('detail');box.textContent='';
   const x=el('button',t.close,'ghost');x.onclick=()=>box.classList.remove('on');box.append(x);
   const g=gallery(i);if(g)box.append(g);
@@ -226,6 +227,7 @@ function card(i,mineView){
   const c=el('div','','card');
   const g=gallery(i);if(g){c.append(g);if(g.children.length>1)c.append(el('div',g.children.length+' وێنە  ← سڕینەوە بکە','muted'))}
   const ttl=el('h3',i.title);ttl.style.cursor='pointer';ttl.onclick=()=>openDetail(i);
+  if(mineView)c.append(el('div','👁 '+(i.views||0)+' بینین','muted'));
   if(i.verified){const vb=el('span','✔ پشتڕاستکراو','tag');vb.style.background='#DCFCE7';vb.style.color='#166534';c.append(vb)}
   c.append(ttl,el('div',(i.type||'')+' - '+(i.city||''),'muted'),el('div',i.price,'price'));
   const det=[i.rooms?i.rooms+' ژوور':'',i.area?i.area+' m²':''].filter(Boolean).join(' · ');
@@ -355,7 +357,7 @@ if(location.hash==='#admin'){
       const a=$('aApproved');a.textContent='';
       if(s.empty)a.append(el('p','هیچ نییە','muted'));
       s.docs.forEach(d=>{const i=d.data();const c=el('div','','card');
-        c.append(el('h3',i.title||''),el('div',(i.city||'')+(i.verified?' · ✔ پشتڕاستکراو':''),'muted'));
+        c.append(el('h3',i.title||''),el('div',(i.city||'')+(i.verified?' · ✔ پشتڕاستکراو':'')+' · 👁 '+(i.views||0)+' بینین','muted'));
         const v=el('button',i.verified?'لابردنی پشتڕاست':'پشتڕاستکردن');v.className=i.verified?'bad':'call';
         v.onclick=()=>updateDoc(doc(db,'listings',d.id),{verified:!i.verified}).catch(e=>alert(e.code));
         c.append(v);a.append(c)});
