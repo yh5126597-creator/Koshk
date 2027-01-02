@@ -328,8 +328,13 @@ function renderProfile(){
   const m=$('mine');m.textContent='';
   if(!mine.length)m.append(el('p',t.none,'muted'));
   const pend=mine.filter(i=>i.status!=='approved'), live=mine.filter(i=>i.status==='approved');
-  if(pend.length){m.append(el('h4','🕓 پاشەکەوتکراو (چاوەڕێی پەسەندکردن)','msec'));pend.forEach(i=>m.append(card(i,true)))}
-  if(live.length){m.append(el('h4','✅ بڵاوکراوەکان','msec'));live.forEach(i=>m.append(card(i,true)))}
+  const secP=el('div','','card');secP.append(el('h3','📁 پاشەکەوتکراو'),el('p','ئەو مووڵکانەی پۆستت کردوون و هێشتا لەلایەن بەڕێوەبەرەوە بڵاو نەکراونەتەوە','muted'));
+  if(!pend.length)secP.append(el('p','هیچ نییە','muted'));
+  pend.forEach(i=>secP.append(card(i,true)));
+  const secL=el('div','','card');secL.append(el('h3','🏠 مووڵکەکانم'),el('p','ئەو مووڵکانەی لەلایەن بەڕێوەبەرەوە بڵاو کراونەتەوە','muted'));
+  if(!live.length)secL.append(el('p','هیچ نییە','muted'));
+  live.forEach(i=>secL.append(card(i,true)));
+  m.append(secP,secL);
   const s=$('saved');s.textContent='';
   const sv=items.filter(i=>saved.includes(i.id));
   if(!sv.length)s.append(el('p',t.none,'muted'));
