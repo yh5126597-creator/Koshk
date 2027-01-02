@@ -102,7 +102,6 @@ nav button.on{color:var(--p);font-weight:bold}
   <input id="q" type="search" placeholder="گەڕان بە شار یان ناو">
   <div class="chips" id="typeChips"><button data-ty="">هەموو</button><button data-ty="فرۆشتن">فرۆشتن</button><button data-ty="کرێ">کرێ</button></div>
   <div id="chips" class="chips"></div>
-  <select id="psort" style="margin:6px 0;padding:8px;border-radius:10px;border:1px solid #dde2e6"><option value="new">نوێترین</option><option value="cheap">ئەرزانترین</option><option value="exp">گرانترین</option></select>
   <div id="list"></div>
 </section>
 
@@ -230,6 +229,8 @@ function card(i,mineView){
   const g=gallery(i);if(g){c.append(g);if(g.children.length>1)c.append(el('div',g.children.length+' وێنە  ← سڕینەوە بکە','muted'))}
   const ttl=el('h3',i.title);ttl.style.cursor='pointer';ttl.onclick=()=>openDetail(i);
   if(mineView)c.append(el('div','👁 '+(i.views||0)+' بینین','muted'));
+  const _ct=i.created&&i.created.toMillis?i.created.toMillis():0;
+  if(!mineView&&_ct&&(Date.now()-_ct)<3*24*60*60*1000){const nb=el('span','🆕 نوێ','tag');nb.style.background='#FEF3C7';nb.style.color='#92400E';c.append(nb)}
   if(i.verified){const vb=el('span','✔ پشتڕاستکراو','tag');vb.style.background='#DCFCE7';vb.style.color='#166534';c.append(vb)}
   c.append(ttl,el('div',(i.type||'')+' - '+(i.city||''),'muted'));
   if(i.oname)c.append(el('div','👤 '+i.oname,'muted'));
@@ -315,7 +316,7 @@ function renderProfile(){
 function render(){renderHome();renderProfile()}
 
 $('psave').onclick=()=>{profile={name:$('pname').value.trim(),phone:$('pphone').value.trim(),city:$('pcity').value};try{localStorage.setItem('profile',JSON.stringify(profile))}catch(e){};$('fcity').value=profile.city;$('pmsg').textContent='✓'};
-$('q').oninput=renderHome;$('psort').onchange=renderHome;
+$('q').oninput=renderHome;
 
 getRedirectResult(auth).catch(()=>{}).then(()=>{ if(!auth.currentUser) return signInAnonymously(auth) }).catch(()=>{});
 onAuthStateChanged(auth,u=>{
