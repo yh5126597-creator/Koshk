@@ -102,6 +102,7 @@ nav button.on{color:var(--p);font-weight:bold}
   <input id="q" type="search" placeholder="گەڕان بە شار یان ناو">
   <div class="chips" id="typeChips"><button data-ty="">هەموو</button><button data-ty="فرۆشتن">فرۆشتن</button><button data-ty="کرێ">کرێ</button></div>
   <div id="chips" class="chips"></div>
+  <select id="psort" style="margin:6px 0;padding:8px;border-radius:10px;border:1px solid #dde2e6"><option value="new">نوێترین</option><option value="cheap">ئەرزانترین</option><option value="exp">گرانترین</option></select>
   <div id="list"></div>
 </section>
 
@@ -120,6 +121,7 @@ nav button.on{color:var(--p);font-weight:bold}
   <h3>زیادکردنی مووڵک</h3>
   <form id="f">
     <input name="title" placeholder="ناوی مووڵک یان ناونیشان" required>
+    <input name="oname" placeholder="ناوی تۆ (پیشان دەدرێت لەسەر مووڵکەکەت)" maxlength="60">
     <select name="type"><option>فرۆشتن</option><option>کرێ</option></select>
     <input name="price" placeholder="نرخ" required>
     <select name="city" id="fcity"></select>
@@ -229,7 +231,9 @@ function card(i,mineView){
   const ttl=el('h3',i.title);ttl.style.cursor='pointer';ttl.onclick=()=>openDetail(i);
   if(mineView)c.append(el('div','👁 '+(i.views||0)+' بینین','muted'));
   if(i.verified){const vb=el('span','✔ پشتڕاستکراو','tag');vb.style.background='#DCFCE7';vb.style.color='#166534';c.append(vb)}
-  c.append(ttl,el('div',(i.type||'')+' - '+(i.city||''),'muted'),el('div',i.price,'price'));
+  c.append(ttl,el('div',(i.type||'')+' - '+(i.city||''),'muted'));
+  if(i.oname)c.append(el('div','👤 '+i.oname,'muted'));
+  c.append(el('div',i.price,'price'));
   const det=[i.rooms?i.rooms+' ژوور':'',i.area?i.area+' m²':''].filter(Boolean).join(' · ');
   if(det)c.append(el('div',det,'muted'));
   if(i.desc)c.append(el('p',i.desc));
@@ -251,7 +255,17 @@ function card(i,mineView){
   }
   if(mineView){
     c.append(el('span',i.status==='approved'?t.live:t.pending,'tag'));
-    const d=el('button',(L==='ar'?'حذف':'سڕینەوە'),'bad');d.onclick=()=>deleteDoc(doc(db,'listings',i.id)).catch(()=>{});c.append(d);
+    const ed=el('button','دەستکاری','ghost');ed.className='call';ed.style.background='#F59E0B';
+    ed.onclick=async()=>{
+      const nt=prompt('ناوی مووڵک:',i.title||'');if(nt===null)return;
+      const np=prompt('نرخ:',i.price||'');if(np===null)return;
+      const nd=prompt('وەسف:',i.desc||'');if(nd===null)return;
+      try{await updateDoc(doc(db,'listings',i.id),{title:nt.trim().slice(0,200),price:np.trim().slice(0,100),desc:nd.trim().slice(0,2000),status:'pending'});
+        alert('گۆڕانکارییەکەت نێردرا. دوای پەسەندکردنی بەڕێوەبەر دەردەکەوێتەوە.')}catch(e){alert('نەگۆڕدرا: '+(e.code||e.message))}};
+    c.append(ed);
+    const d=el('button',(L==='ar'?'حذف':'سڕینەوە'),'bad');
+    d.onclick=async()=>{if(!confirm('ئەم مووڵکە بسڕدرێتەوە؟'))return;try{await deleteDoc(doc(db,'listings',i.id))}catch(e){alert('نەسڕایەوە: '+(e.code||e.message))}};
+    c.append(d);
     return c;
   }
   const isSaved=saved.includes(i.id);
@@ -279,7 +293,13 @@ function renderHome(){
   const seen=new Map();items.forEach(i=>[i.city,i.title].forEach(n=>{if(n&&!seen.has(norm(n)))seen.set(norm(n),n)}));
   const chips=$('chips');chips.textContent='';
   [...seen].filter(([k])=>k.includes(s)).slice(0,8).forEach(([,n])=>{const b=el('button',n);b.type='button';b.onclick=()=>{$('q').value=n;render()};chips.append(b)});
-  items.filter(i=>(!ty||i.type===ty)&&norm((i.title||'')+' '+(i.city||'')).includes(s)).forEach(i=>list.append(card(i,false)));
+  const srt=($('psort')||{}).value||'new';
+  const tsOf=i=>i.created&&i.created.toMillis?i.created.toMillis():0;
+  const sorted=items.filter(i=>(!ty||i.type===ty)&&norm((i.title||'')+' '+(i.city||'')).includes(s)).sort((a,b)=>{
+    if(srt==='cheap')return num(a.price)-num(b.price);
+    if(srt==='exp')return num(b.price)-num(a.price);
+    return tsOf(b)-tsOf(a)});
+  sorted.forEach(i=>list.append(card(i,false)));
   if(!list.firstChild)list.append(el('p',t.none,'muted'));
 }
 function renderProfile(){
@@ -295,7 +315,7 @@ function renderProfile(){
 function render(){renderHome();renderProfile()}
 
 $('psave').onclick=()=>{profile={name:$('pname').value.trim(),phone:$('pphone').value.trim(),city:$('pcity').value};try{localStorage.setItem('profile',JSON.stringify(profile))}catch(e){};$('fcity').value=profile.city;$('pmsg').textContent='✓'};
-$('q').oninput=renderHome;
+$('q').oninput=renderHome;$('psort').onchange=renderHome;
 
 getRedirectResult(auth).catch(()=>{}).then(()=>{ if(!auth.currentUser) return signInAnonymously(auth) }).catch(()=>{});
 onAuthStateChanged(auth,u=>{
@@ -317,7 +337,7 @@ $('f').onsubmit=async e=>{
   const v=n=>e.target.elements[n].value.trim();
   try{
     if(!auth.currentUser)throw {code:'ئینتەرنێت یان هەژمار نییە'};
-    await addDoc(col,{title:v('title'),type:v('type'),price:v('price'),city:v('city'),phone:v('phone'),location:v('location'),desc:v('desc'),photos:await shrinkAll(e.target.elements.photos.files),rooms:v('rooms'),area:v('area'),status:'pending',uid:auth.currentUser.uid,created:serverTimestamp()});
+    await addDoc(col,{oname:v('oname').slice(0,60),title:v('title'),type:v('type'),price:v('price'),city:v('city'),phone:v('phone'),location:v('location'),desc:v('desc'),photos:await shrinkAll(e.target.elements.photos.files),rooms:v('rooms'),area:v('area'),status:'pending',uid:auth.currentUser.uid,created:serverTimestamp()});
     e.target.reset();$('fmsg').textContent=(T[L]||T.ckb).pending;
   }catch(err){$('fmsg').textContent='✕ '+(err.code||err)}
   $('fbtn').disabled=false;
