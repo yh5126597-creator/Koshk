@@ -147,6 +147,23 @@ nav button.on{color:var(--p);font-weight:bold}
   </div>
 </div>
 <style>.adm > *{display:none!important}.adm > #adminView{display:block!important}</style>
+<style>
+#t-msgs{padding:14px 12px 90px}
+#t-msgs .mwrap{max-width:560px;margin:0 auto}
+#t-msgs .msec{margin:18px 4px 8px;font-size:15px;color:#374151}
+#t-msgs .mcard{background:#fff;border:1px solid #E5E7EB;border-radius:16px;padding:14px 16px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+#t-msgs .mcard h3{margin:0 0 6px;font-size:17px}
+#t-msgs .mtitle{display:inline-block;background:#EEF4FF;color:#1D4ED8;font-size:12px;padding:3px 10px;border-radius:999px;margin-bottom:8px}
+#t-msgs .mtext{margin:6px 0;line-height:1.7;color:#1F2937;white-space:pre-wrap;word-break:break-word}
+#t-msgs .mfrom{color:#6B7280;font-size:12px;margin-bottom:8px}
+#t-msgs .mta{width:100%;box-sizing:border-box;border:1px solid #D1D5DB;border-radius:12px;padding:10px;font:inherit;resize:vertical;margin-top:6px;background:#F9FAFB}
+#t-msgs .mrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#t-msgs .mbtn{border:0;border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+#t-msgs .mprimary{background:#2563EB;color:#fff;flex:1}
+#t-msgs .msoft{background:#F3F4F6;color:#374151}
+#t-msgs .mdanger{background:#FEE2E2;color:#B91C1C}
+#t-msgs .mcard > .mbtn.mprimary{width:100%;padding:12px}
+</style>
 <section class="tab" id="t-msgs"></section>
 <nav>
   <button data-t="profile"><span class="ico">👤</span><span id="nvProfile">پرۆفایل</span></button>
@@ -421,13 +438,17 @@ if(location.hash==='#admin'){
 /* ---- نامە: ئینبۆکس و ناردن ---- */
 let msgUnsubs=[];
 const tsMs=x=>x&&x.created&&x.created.toMillis?x.created.toMillis():0;
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let hiddenMsgs=lsGet('hiddenMsgs'),blockedUids=lsGet('blockedUids');
 function msgsRender(user){
   msgUnsubs.forEach(f=>{try{f()}catch(e){}});msgUnsubs=[];
   const box=$('t-msgs');box.textContent='';
-  const h=el('div','','card');h.append(el('h3','✉️ نامەکان'));box.append(h);
+  const wrap=el('div','','mwrap');box.append(wrap);
   if(!user||user.isAnonymous){
-    h.append(el('p','بۆ نووسین و وەرگرتنی نامە، پێویستە بە Google بچیتە ژوورەوە. بەم شێوەیە نامەکانت لە هەموو مۆبایلێکدا دەبینیت.','muted'));
-    const b=el('button','چوونەژوورەوە بە Google','call');
+    const c=el('div','','mcard');
+    c.append(el('h3','✉️ نامەکان'),el('p','بۆ نووسین و وەرگرتنی نامە، پێویستە بە Google بچیتە ژوورەوە. بەم شێوەیە نامەکانت لە هەموو مۆبایلێکدا دەبینیت.','muted'));
+    const b=el('button','چوونەژوورەوە بە Google','mbtn mprimary');
     b.onclick=async()=>{
       const prov=new GoogleAuthProvider();
       try{
@@ -438,33 +459,46 @@ function msgsRender(user){
         else{alert(e.code||e.message)}
       }
     };
-    h.append(b);return;
+    c.append(b);wrap.append(c);return;
   }
   const uid=user.uid;
-  const inW=el('div'),outW=el('div');
-  h.append(el('h4','ئەوانەی بۆتن'),inW,el('h4','ئەوانەی تۆ نووسیوتە'),outW);
+  const inHead=el('h4','📥 ئەوانەی بۆتن','msec');
+  const inW=el('div');
+  const outHead=el('h4','📤 ئەوانەی تۆ نووسیوتە','msec');
+  const outW=el('div');
+  wrap.append(inHead,inW,outHead,outW);
+  const rowBtn=(txt,cls,fn)=>{const b=el('button',txt,'mbtn '+cls);b.onclick=fn;return b};
   msgUnsubs.push(onSnapshot(query(msgCol,where('toUid','==',uid)),s=>{
     inW.textContent='';
-    const ds=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>tsMs(b)-tsMs(a));
+    const ds=s.docs.map(d=>({id:d.id,...d.data()}))
+      .filter(m=>!hiddenMsgs.includes(m.id)&&!blockedUids.includes(m.fromUid))
+      .sort((a,b)=>tsMs(b)-tsMs(a));
     if(!ds.length)inW.append(el('p','هیچ نامەیەک نییە','muted'));
     ds.forEach(m=>{
-      const c=el('div','','card');
-      c.append(el('div',m.listingTitle||'','tag'),el('p',m.text||''),el('div','لەلایەن: '+(m.fromName||'کڕیار'),'muted'));
-      const ta=el('textarea');ta.rows=2;ta.placeholder='وەڵام بنووسە...';
-      const sb=el('button','ناردنی وەڵام','call');
-      sb.onclick=async()=>{
+      const c=el('div','','mcard');
+      c.append(el('span',m.listingTitle||'مووڵک','mtitle'),el('p',m.text||'','mtext'),el('div','لەلایەن: '+(m.fromName||'کڕیار'),'mfrom'));
+      const ta=el('textarea','','mta');ta.rows=2;ta.placeholder='وەڵامەکەت بنووسە...';
+      const row=el('div','','mrow');
+      const sb=rowBtn('ناردنی وەڵام','mprimary',async()=>{
         if(!ta.value.trim())return;
         try{await addDoc(msgCol,{listingId:m.listingId||'',listingTitle:m.listingTitle||'',text:ta.value.trim().slice(0,1000),toUid:m.fromUid||'',fromUid:uid,fromName:user.displayName||'خاوەن',created:serverTimestamp()});
           ta.value='';alert('وەڵامەکەت نێردرا')}catch(e){alert(e.code||e.message)}
-      };
-      c.append(ta,sb);inW.append(c);
+      });
+      row.append(sb,rowBtn('شاردنەوە','msoft',()=>{hiddenMsgs=[...hiddenMsgs,m.id];lsSet('hiddenMsgs',hiddenMsgs);msgsRender(auth.currentUser)}),
+        rowBtn('ڕەشکردنەوە','mdanger',()=>{if(!confirm('ئەم کەسە ڕەش بکرێتەوە؟ نامەکانی دەشاردرێنەوە.'))return;blockedUids=[...blockedUids,m.fromUid];lsSet('blockedUids',blockedUids);msgsRender(auth.currentUser)}));
+      c.append(ta,row);inW.append(c);
     });
   },err=>{inW.textContent='';inW.append(el('p',err.code||'هەڵە','muted'))}));
   msgUnsubs.push(onSnapshot(query(msgCol,where('fromUid','==',uid)),s=>{
     outW.textContent='';
-    const ds=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>tsMs(b)-tsMs(a));
+    const ds=s.docs.map(d=>({id:d.id,...d.data()})).filter(m=>!hiddenMsgs.includes(m.id)).sort((a,b)=>tsMs(b)-tsMs(a));
     if(!ds.length)outW.append(el('p','هیچ نامەیەک نییە','muted'));
-    ds.forEach(m=>{const c=el('div','','card');c.append(el('div',m.listingTitle||'','tag'),el('p',m.text||''));outW.append(c)});
+    ds.forEach(m=>{
+      const c=el('div','','mcard');
+      c.append(el('span',m.listingTitle||'مووڵک','mtitle'),el('p',m.text||'','mtext'));
+      const row=el('div','','mrow');row.append(rowBtn('شاردنەوە','msoft',()=>{hiddenMsgs=[...hiddenMsgs,m.id];lsSet('hiddenMsgs',hiddenMsgs);msgsRender(auth.currentUser)}));
+      c.append(row);outW.append(c);
+    });
   },err=>{outW.textContent=''}));
 }
 onAuthStateChanged(auth,u=>msgsRender(u));
