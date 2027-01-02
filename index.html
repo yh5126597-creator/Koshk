@@ -327,7 +327,9 @@ function renderProfile(){
   const t=T[L]||T.ckb;
   const m=$('mine');m.textContent='';
   if(!mine.length)m.append(el('p',t.none,'muted'));
-  mine.forEach(i=>m.append(card(i,true)));
+  const pend=mine.filter(i=>i.status!=='approved'), live=mine.filter(i=>i.status==='approved');
+  if(pend.length){m.append(el('h4','🕓 پاشەکەوتکراو (چاوەڕێی پەسەندکردن)','msec'));pend.forEach(i=>m.append(card(i,true)))}
+  if(live.length){m.append(el('h4','✅ بڵاوکراوەکان','msec'));live.forEach(i=>m.append(card(i,true)))}
   const s=$('saved');s.textContent='';
   const sv=items.filter(i=>saved.includes(i.id));
   if(!sv.length)s.append(el('p',t.none,'muted'));
@@ -344,7 +346,7 @@ onAuthStateChanged(auth,u=>{
   if(uid){onSnapshot(query(col,where('uid','==',uid)),s=>{mine=s.docs.map(d=>({id:d.id,...d.data()}));renderProfile()})}
 });
 const SIX_MONTHS=182*24*60*60*1000;
-onSnapshot(query(col,where('status','==','approved')),s=>{items=s.docs.map(d=>({id:d.id,...d.data()})).filter(i=>{const t=i.created&&i.created.toMillis?i.created.toMillis():0;return !t||(Date.now()-t)<SIX_MONTHS});render()});
+onSnapshot(query(col,where('status','==','approved')),s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));render()});
 
 function shrinkOne(file){return new Promise(done=>{
   if(!file)return done('');
