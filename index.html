@@ -147,15 +147,17 @@ nav button.on{color:var(--p);font-weight:bold}
   </div>
 </div>
 <style>.adm > *{display:none!important}.adm > #adminView{display:block!important}</style>
+<section class="tab" id="t-msgs"></section>
 <nav>
   <button data-t="profile"><span class="ico">👤</span><span id="nvProfile">پرۆفایل</span></button>
   <button data-t="home" class="on"><span class="ico">🏠</span><span id="nvHome">سەرەکی</span></button>
   <button data-t="community"><span class="ico">👥</span><span id="nvComm">کۆمەڵە</span></button>
+  <button data-t="msgs"><span class="ico">✉️</span><span>نامە</span></button>
 </nav>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,signInAnonymously,getRedirectResult,onAuthStateChanged,signInWithPopup,GoogleAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,signInAnonymously,getRedirectResult,onAuthStateChanged,signInWithPopup,linkWithPopup,GoogleAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,addDoc,deleteDoc,updateDoc,setDoc,doc,onSnapshot,query,where,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({apiKey:"AIzaSyBqcqe23caFbtFHPPImNgGr9S2iyh0P_PI",authDomain:"koshk-32c3c.firebaseapp.com",projectId:"koshk-32c3c",storageBucket:"koshk-32c3c.firebasestorage.app",messagingSenderId:"328563596725",appId:"1:328563596725:web:767e48f3408b3bd4cf0dfc"});
@@ -278,7 +280,8 @@ function card(i,mineView){
   const ta=el('textarea');ta.rows=3;
   const send=el('button',t.send);const st=el('p','','muted');
   send.onclick=async()=>{if(!ta.value.trim())return;send.disabled=true;
-    try{await addDoc(msgCol,{listingId:i.id,listingTitle:i.title||'',text:ta.value.trim().slice(0,1000),created:serverTimestamp()});ta.value='';st.textContent='✓'}
+    if(!auth.currentUser||auth.currentUser.isAnonymous){alert('بۆ نامەنێردن، تکایە لە تابی «نامە» بە Google بچۆ ژوورەوە');send.disabled=false;return}
+    try{await addDoc(msgCol,{listingId:i.id,listingTitle:i.title||'',text:ta.value.trim().slice(0,1000),toUid:i.uid||'',fromUid:auth.currentUser.uid,fromName:auth.currentUser.displayName||'',created:serverTimestamp()});ta.value='';st.textContent='✓'}
     catch(e){st.textContent='✕'}
     send.disabled=false};
   box.append(ta,send,st);
@@ -414,6 +417,57 @@ if(location.hash==='#admin'){
   }
   onAuthStateChanged(auth,u=>aShow(u));
 }
+
+/* ---- نامە: ئینبۆکس و ناردن ---- */
+let msgUnsubs=[];
+const tsMs=x=>x&&x.created&&x.created.toMillis?x.created.toMillis():0;
+function msgsRender(user){
+  msgUnsubs.forEach(f=>{try{f()}catch(e){}});msgUnsubs=[];
+  const box=$('t-msgs');box.textContent='';
+  const h=el('div','','card');h.append(el('h3','✉️ نامەکان'));box.append(h);
+  if(!user||user.isAnonymous){
+    h.append(el('p','بۆ نووسین و وەرگرتنی نامە، پێویستە بە Google بچیتە ژوورەوە. بەم شێوەیە نامەکانت لە هەموو مۆبایلێکدا دەبینیت.','muted'));
+    const b=el('button','چوونەژوورەوە بە Google','call');
+    b.onclick=async()=>{
+      const prov=new GoogleAuthProvider();
+      try{
+        if(auth.currentUser&&auth.currentUser.isAnonymous){await linkWithPopup(auth.currentUser,prov)}
+        else{await signInWithPopup(auth,prov)}
+      }catch(e){
+        if(e.code==='auth/credential-already-in-use'){try{await signInWithPopup(auth,prov)}catch(e2){alert(e2.code||e2.message)}}
+        else{alert(e.code||e.message)}
+      }
+    };
+    h.append(b);return;
+  }
+  const uid=user.uid;
+  const inW=el('div'),outW=el('div');
+  h.append(el('h4','ئەوانەی بۆتن'),inW,el('h4','ئەوانەی تۆ نووسیوتە'),outW);
+  msgUnsubs.push(onSnapshot(query(msgCol,where('toUid','==',uid)),s=>{
+    inW.textContent='';
+    const ds=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>tsMs(b)-tsMs(a));
+    if(!ds.length)inW.append(el('p','هیچ نامەیەک نییە','muted'));
+    ds.forEach(m=>{
+      const c=el('div','','card');
+      c.append(el('div',m.listingTitle||'','tag'),el('p',m.text||''),el('div','لەلایەن: '+(m.fromName||'کڕیار'),'muted'));
+      const ta=el('textarea');ta.rows=2;ta.placeholder='وەڵام بنووسە...';
+      const sb=el('button','ناردنی وەڵام','call');
+      sb.onclick=async()=>{
+        if(!ta.value.trim())return;
+        try{await addDoc(msgCol,{listingId:m.listingId||'',listingTitle:m.listingTitle||'',text:ta.value.trim().slice(0,1000),toUid:m.fromUid||'',fromUid:uid,fromName:user.displayName||'خاوەن',created:serverTimestamp()});
+          ta.value='';alert('وەڵامەکەت نێردرا')}catch(e){alert(e.code||e.message)}
+      };
+      c.append(ta,sb);inW.append(c);
+    });
+  },err=>{inW.textContent='';inW.append(el('p',err.code||'هەڵە','muted'))}));
+  msgUnsubs.push(onSnapshot(query(msgCol,where('fromUid','==',uid)),s=>{
+    outW.textContent='';
+    const ds=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>tsMs(b)-tsMs(a));
+    if(!ds.length)outW.append(el('p','هیچ نامەیەک نییە','muted'));
+    ds.forEach(m=>{const c=el('div','','card');c.append(el('div',m.listingTitle||'','tag'),el('p',m.text||''));outW.append(c)});
+  },err=>{outW.textContent=''}));
+}
+onAuthStateChanged(auth,u=>msgsRender(u));
 </script>
 </body>
 </html>
