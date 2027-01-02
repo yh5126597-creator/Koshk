@@ -86,11 +86,15 @@ nav button.on{color:var(--p);font-weight:bold}
     <p class="muted" id="pmsg"></p>
   </div>
   <div class="card">
-    <button class="ghost" id="goMine">مووڵکەکانم</button>
+    <button class="ghost" id="goMine">🏠 مووڵکەکانم</button>
     <div id="mine"></div>
   </div>
   <div class="card">
-    <button class="ghost" id="goSaved">پاشەکەوتکراو</button>
+    <button class="ghost" id="goPend">📁 پاشەکەوتکراو (چاوەڕێی پەسەندکردن)</button>
+    <div id="minePend"></div>
+  </div>
+  <div class="card">
+    <button class="ghost" id="goSaved">❤️ دڵخوازەکان</button>
     <div id="saved"></div>
   </div>
   <div class="card">
@@ -205,7 +209,7 @@ function applyLang(){
   document.documentElement.lang=L;document.documentElement.dir=(L==='ar'||L==='ckb')?'rtl':'ltr';
   $('nvProfile').textContent=t.profile;$('nvHome').textContent=t.home;$('nvComm').textContent=t.comm;
   $('lbName').textContent=t.name;$('lbPhone').textContent=t.phone;$('lbLang').textContent=t.lang;$('lbCity').textContent=t.city;
-  $('psave').textContent=t.saveBtn;$('goMine').textContent=t.mine;$('goSaved').textContent=t.saved;$('goAdd').textContent=t.add;
+  $('psave').textContent=t.saveBtn;$('goMine').textContent='🏠 '+t.mine;$('goSaved').textContent='❤️ دڵخوازەکان';$('goPend').textContent='📁 پاشەکەوتکراو (چاوەڕێی پەسەندکردن)';$('goAdd').textContent=t.add;
   $('addTop').textContent=t.addTop;$('closeModal').textContent=t.close;$('fbtn').textContent=t.send;$('lbComm').textContent=t.comm;
   render();
 }
@@ -216,7 +220,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='t-'+b.dataset.t));
   window.scrollTo(0,0);
 });
-$('goMine').onclick=()=>{$('mine').scrollIntoView()};
+$('goMine').onclick=()=>{$('mine').scrollIntoView()};$('goPend').onclick=()=>{$('minePend').scrollIntoView()};
 $('goSaved').onclick=()=>{$('saved').scrollIntoView()};
 $('goAdd').onclick=openAdd;$('addTop').onclick=openAdd;
 function openAdd(){$('modal').classList.add('on')}
@@ -326,20 +330,18 @@ function renderHome(){
 function renderProfile(){
   const t=T[L]||T.ckb;
   const m=$('mine');m.textContent='';
-  if(!mine.length)m.append(el('p',t.none,'muted'));
+  const mp=$('minePend');mp.textContent='';
   const pend=mine.filter(i=>i.status!=='approved'), live=mine.filter(i=>i.status==='approved');
-  const secP=el('div','','card');secP.append(el('h3','📁 پاشەکەوتکراو'),el('p','ئەو مووڵکانەی پۆستت کردوون و هێشتا لەلایەن بەڕێوەبەرەوە بڵاو نەکراونەتەوە','muted'));
-  if(!pend.length)secP.append(el('p','هیچ نییە','muted'));
-  pend.forEach(i=>secP.append(card(i,true)));
-  const secL=el('div','','card');secL.append(el('h3','🏠 مووڵکەکانم'),el('p','ئەو مووڵکانەی لەلایەن بەڕێوەبەرەوە بڵاو کراونەتەوە','muted'));
-  if(!live.length)secL.append(el('p','هیچ نییە','muted'));
-  live.forEach(i=>secL.append(card(i,true)));
-  m.append(secP,secL);
+  if(!live.length)m.append(el('p','هیچ مووڵکێکی بڵاوکراو نییە','muted'));
+  live.forEach(i=>m.append(card(i,true)));
+  if(!pend.length)mp.append(el('p','هیچ مووڵکێکی پاشەکەوتکراو نییە','muted'));
+  pend.forEach(i=>mp.append(card(i,true)));
   const s=$('saved');s.textContent='';
   const sv=items.filter(i=>saved.includes(i.id));
-  if(!sv.length)s.append(el('p',t.none,'muted'));
+  if(!sv.length)s.append(el('p','هیچ دڵخوازێک نییە','muted'));
   sv.forEach(i=>s.append(card(i,false)));
 }
+
 function render(){renderHome();renderProfile()}
 
 $('psave').onclick=()=>{profile={name:$('pname').value.trim(),phone:$('pphone').value.trim(),city:$('pcity').value};try{localStorage.setItem('profile',JSON.stringify(profile))}catch(e){};$('fcity').value=profile.city;$('pmsg').textContent='✓'};
